@@ -1,0 +1,17 @@
+name: Module tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [test/module-inspection]
+permissions:
+  contents: read
+jobs:
+  modules:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - run: python3 tools/test_module_check.py
+      - run: cargo test --locked -p tinydroid modules::tests
+      - run: cargo build --locked -p tinydroid --no-default-features
+      - run: python3 tools/module_smoke.py target/debug/tinydroid
+      - run: rustup target add x86_64-pc-windows-gnu && cargo check --locked -p tinydroid --no-default-features --target x86_64-pc-windows-gnu

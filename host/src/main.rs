@@ -7,6 +7,7 @@
 /// A log that cannot be written (the disk is full, whoever read it is gone) is no reason to end: those of the standard library panic then.
 macro_rules! eprintln { ($($a:tt)*) => {{ use std::io::Write as _; let _ = writeln!(std::io::stderr(), $($a)*); }} }
 macro_rules! println { ($($a:tt)*) => {{ use std::io::Write as _; let _ = writeln!(std::io::stdout(), $($a)*); }} }
+mod modules;
 mod own;
 mod old;
 mod ahead;
@@ -227,6 +228,12 @@ fn main() {
     if std::env::var_os("TINYDROID_USED").is_some() { tinydroid_core::dex::used::ON.store(true, std::sync::atomic::Ordering::Relaxed); }
     let mut o = Opt { link: None, speaks: None, console: false, #[cfg(windows)] window: true, #[cfg(windows)] from: 0, #[cfg(windows)] died: None, #[cfg(windows)] rose: None, nopack: false, program: false, adb: None, afds: None, serve: None, fds: None, proxy: None, apk: String::new(), apps: vec![], open: None, age: 0., share: String::new(), script: "wait 3000; shot /tmp/shot.png; mem".into(), cfg: Config::default(), trace: 0, sys: String::new(), data: String::new(), dex: String::new(), quiet: 4, stats: false };
     let a: Vec<String> = std::env::args().skip(1).collect();
+    if a.first().map(String::as_str) == Some("--module") {
+        #[cfg(windows)]
+        os::console();
+        if let Err(e) = modules::command(&a[1..]) { eprintln!("module: {e}"); std::process::exit(2); }
+        return;
+    }
     let mut i = 0;
     let mut raw: Vec<String> = vec![];
     let mut noadb = false;
@@ -386,6 +393,7 @@ fn run(mut o: Opt, raw: Vec<String>) -> Result<(), String> {
     if let Some(l) = &o.speaks { o.cfg.locale = l.clone(); }
     // the settings of the device can say so, too
     if chosen(&o.data, "safe=1") { disk::SAFE.store(true, std::sync::atomic::Ordering::Relaxed); }
+    let overlays = modules::load(&mut o.cfg.props);
     // (a program may start others)
     let _ = prog::WITH.set({
         let mut v: Vec<String> = [("--sys", &o.sys), ("--data", &o.data), ("--share", &o.share), ("--locale", o.speaks.as_ref().unwrap_or(&String::new()))].into_iter().filter(|x| !x.1.is_empty()).flat_map(|x| [x.0.to_string(), x.1.clone()]).collect();
@@ -399,6 +407,7 @@ fn run(mut o: Opt, raw: Vec<String>) -> Result<(), String> {
         return prog::be(|lent| {
             let host = Box::new(H { data: o.data.clone(), shelf: None, t0: std::time::Instant::now(), seen: Default::default(), /* its output is that of the program */ quiet: if cfg!(feature = "trace") && std::env::var_os("TINYDROID_LOUD").is_some() { 0 } else { 8 }, net: net::Net::new(o.cfg.net, o.proxy.clone()), sound: Default::default(), view: View::Nowhere, fonts: Default::default() });
             let mut fs = os::fs::HostFs::new(&o.sys, &o.data);
+            for (guest, host) in &overlays { fs.bind(guest, host); }
             if !o.share.is_empty() { let _ = fs.share(&o.share); }
             for x in lent.chunks(2) { fs.bind(&x[0], &x[1]); }
             let mut m = Machine::new(host, Box::new(fs), &boot(&o.sys, &o.dex)?, &o.cfg)?;
@@ -427,6 +436,7 @@ fn run(mut o: Opt, raw: Vec<String>) -> Result<(), String> {
     let view = match &page { Some(w) => View::Page(w.clone(), (o.cfg.w, o.cfg.h)), #[cfg(windows)] None if o.window => View::Window, None => View::Nowhere };
     let host = Box::new(H { data: o.data.clone(), shelf: None, t0, seen: Default::default(), quiet: o.quiet, net: net::Net::new(o.cfg.net, o.proxy.clone()), sound: sound.clone(), view, fonts: Default::default() });
     let mut fs = os::fs::HostFs::new(&o.sys, &o.data);
+    for (guest, host) in &overlays { fs.bind(guest, host); }
     if !o.share.is_empty() { if let Err(e) = fs.share(&o.share) { eprintln!("--share: {e}"); } }
     let mut guest = String::new();
     // files that are there for this run only do not take the place of what is installed
