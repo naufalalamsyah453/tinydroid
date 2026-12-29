@@ -26,3 +26,7 @@ For a minimal demo save this as demo.py and run python3 demo.py.
         z.writestr("module.prop", "id=example\n")
         z.writestr("system.prop", "debug.example=yes\n")
         z.writestr("system/media/sample.txt", "demo")
+
+## Windows manager
+
+Open the toolbar menu that contains the FPS choices and select **Data modules...**. Alternatively launch the executable with `--module-ui`. This is a standalone window. Close the Android window before uninstalling a module. Install ZIP checks the package before asking for confirmation. Select a row to enable, disable or uninstall it. Refresh reloads changes made by another manager or the CLI. Start TinyDroid again to use the new settings. Linux uses the CLI above.

@@ -16,6 +16,7 @@ jobs:
       - run: cargo build --locked -p tinydroid --no-default-features
       - run: python3 tools/module_smoke.py target/debug/tinydroid
   windows:
+    timeout-minutes: 12
     runs-on: windows-2025
     env:
       CARGO_PROFILE_DEV_OPT_LEVEL: "0"
@@ -26,3 +27,4 @@ jobs:
       - run: gcc --version
       - run: cargo build --locked -p tinydroid --no-default-features --target x86_64-pc-windows-gnu
       - run: python tools/module_smoke.py target/x86_64-pc-windows-gnu/debug/tinydroid.exe
+      - run: python tools/module_window.py target/x86_64-pc-windows-gnu/debug/tinydroid.exe

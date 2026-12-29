@@ -349,12 +349,14 @@ unsafe fn choose() {
     for (i, x) in [tr!("Game mode: automatic"), tr!("Game mode: on"), tr!("Game mode: off")].iter().enumerate() { more(if t.how == i as u8 { 8 } else { 0 }, 20 + i, x); }
     more(0x800, 0, "");
     for (id, x, key) in [(10, tr!("Rotate screen"), "Ctrl+R"), (11, tr!("Show FPS"), "F10"), (12, if t.big { tr!("Exit full screen") } else { tr!("Full screen") }, "F11")] { more(0, id, &format!("{x}\t{key}")); }
+    more(0x800, 0, "");
+    more(0, 13, "Data modules...");
     let mut p = Point { x: t.client.0 * PARTS[5] / 100, y: bar_top() - 8 };
     ClientToScreen(t.wnd, &mut p);
     // it answers when something was chosen; meanwhile the device goes on with a timer
     let i = TrackPopupMenu(m, 0x128, p.x, p.y, 0, t.wnd, 0);
     DestroyMenu(m);
-    match i { 1..=5 => t.asks.push(Ask::Fps(RATES[i as usize - 1])), 10 => t.asks.push(Ask::Turn), 11 => t.asks.push(Ask::Meter), 12 => toggle(), 20..=22 => t.asks.push(Ask::Game(["auto", "on", "off"][i as usize - 20])), _ => {} }
+    match i { 1..=5 => t.asks.push(Ask::Fps(RATES[i as usize - 1])), 10 => t.asks.push(Ask::Turn), 11 => t.asks.push(Ask::Meter), 12 => toggle(), 13 => open_modules(), 20..=22 => t.asks.push(Ask::Game(["auto", "on", "off"][i as usize - 20])), _ => {} }
 }
 /// Which of the three was chosen for games: 0 as the app is, 1 always, 2 never
 pub fn chosen(n: u8) { s().how = n; }
@@ -961,4 +963,14 @@ pub fn helper(d: &str, owner: H, files: &[String]) -> i32 {
     let r = match (app, kept.len()) { (Some(a), _) => a, (None, 0) => return 4, (None, 1) => format!("say {}", tr!("Copied to Downloads: {0}", kept[0])), (None, n) => format!("say {}", tr!("{0} {0|file|files} copied to Downloads", n)) };
     let _ = std::fs::write(picked(d), r);
     0
+}
+
+#[path = "module_ui.rs"]
+pub mod module_ui;
+
+fn open_modules() {
+    match std::env::current_exe().and_then(|exe| std::process::Command::new(exe).arg("--module-ui").spawn()) {
+        Ok(child) => unsafe { AllowSetForegroundWindow(child.id()); },
+        Err(e) => s().asks.push(Ask::Say(format!("Data modules: {e}"))),
+    }
 }

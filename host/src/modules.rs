@@ -227,3 +227,17 @@ mod tests {
         fs::remove_dir_all(tmp).unwrap();
     }
 }
+
+#[cfg(windows)]
+pub fn inventory() -> Result<Vec<(String, bool, String)>> {
+    let mut rows = Vec::new();
+    for (id, path) in dirs(&root()?)? {
+        let enabled = !path.join("disable").exists();
+        let summary = match read_module(&path) {
+            Ok((p, f)) => format!("{} files, {} properties", f.len(), p.len()),
+            Err(_) => "Invalid data".into(),
+        };
+        rows.push((id, enabled, summary));
+    }
+    Ok(rows)
+}
